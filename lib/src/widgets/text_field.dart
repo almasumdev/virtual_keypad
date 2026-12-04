@@ -205,6 +205,7 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
     if (widget.controller != oldWidget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
       widget.controller.addListener(_onControllerChanged);
+      _previousText = widget.controller.text;
     }
   }
 
@@ -253,9 +254,8 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
     final textChanged = currentText != _previousText;
     _previousText = currentText;
 
-    widget.onChanged?.call(currentText);
-
     if (textChanged) {
+      widget.onChanged?.call(currentText);
       _ensureCursorVisible();
     }
   }
@@ -329,17 +329,24 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
   }
 
   Future<void> _handlePaste() async {
+    if (widget.readOnly || !widget.enabled) return;
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (data?.text != null && data!.text!.isNotEmpty) {
-      final selection = widget.controller.selection;
-      if (selection.isValid) {
-        widget.controller.replaceRange(
-          selection.start,
-          selection.end,
-          data.text!,
-        );
-      }
+    var pasted = data?.text;
+    if (pasted == null || pasted.isEmpty) return;
+    final selection = widget.controller.selection;
+    if (!selection.isValid) return;
+
+    final maxLength = widget.maxLength;
+    if (maxLength != null) {
+      final text = widget.controller.text;
+      final replaced = text.substring(selection.start, selection.end);
+      final remaining =
+          maxLength - (text.characters.length - replaced.characters.length);
+      if (remaining <= 0) return;
+      pasted = pasted.characters.take(remaining).toString();
     }
+
+    widget.controller.replaceRange(selection.start, selection.end, pasted);
   }
 
   Widget _buildContextMenu(
@@ -347,12 +354,16 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
     EditableTextState editableTextState,
   ) {
     final List<ContextMenuButtonItem> buttonItems = [];
+    final canEdit = widget.enabled && !widget.readOnly;
+    final hasSelection =
+        !editableTextState.textEditingValue.selection.isCollapsed;
 
-    if (!editableTextState.textEditingValue.selection.isCollapsed) {
+    if (hasSelection && canEdit && !widget.obscureText) {
       buttonItems.add(
         ContextMenuButtonItem(
           label: 'Cut',
           onPressed: () {
+            if (widget.obscureText || !canEdit) return;
             final selection = widget.controller.selection;
             if (selection.isValid && !selection.isCollapsed) {
               final selectedText = widget.controller.text.substring(
@@ -368,7 +379,7 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
       );
     }
 
-    if (!editableTextState.textEditingValue.selection.isCollapsed) {
+    if (hasSelection && !widget.obscureText) {
       buttonItems.add(
         ContextMenuButtonItem(
           label: 'Copy',
@@ -379,15 +390,17 @@ class _VirtualKeypadTextFieldState extends State<VirtualKeypadTextField> {
       );
     }
 
-    buttonItems.add(
-      ContextMenuButtonItem(
-        label: 'Paste',
-        onPressed: () {
-          _handlePaste();
-          editableTextState.hideToolbar();
-        },
-      ),
-    );
+    if (canEdit) {
+      buttonItems.add(
+        ContextMenuButtonItem(
+          label: 'Paste',
+          onPressed: () {
+            _handlePaste();
+            editableTextState.hideToolbar();
+          },
+        ),
+      );
+    }
 
     buttonItems.add(
       ContextMenuButtonItem(

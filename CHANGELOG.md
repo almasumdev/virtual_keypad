@@ -1,3 +1,20 @@
+## 1.11.2
+
+### Fixed
+
+- **Cut in a password field put the password on the clipboard.** The long-press
+  menu offered Cut and Copy in a field with `obscureText` on, and Cut wrote the
+  real text to the clipboard. Password fields now offer neither, the same as
+  Flutter's `TextField`.
+- **A read-only field offered Cut and Paste.** Cut could empty a field that was
+  meant to be locked. A read-only or disabled field now offers neither, and
+  Copy still works.
+- **Paste ignored `maxLength`.** A field with a limit of 4 holding `ab` ended
+  up with eight characters after pasting. Paste now keeps only what fits,
+  counting visible characters the same way typing does.
+- **`onChanged` fired when only the cursor moved.** It now runs only when the
+  text actually changes, as it does on `TextField`.
+
 ## 1.11.1
 
 ### Fixed
