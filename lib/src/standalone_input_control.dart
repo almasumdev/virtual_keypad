@@ -14,9 +14,17 @@ class StandaloneInputControl with TextInputControl {
   /// Called when a text field requests the keyboard to hide.
   final VoidCallback? onHide;
 
+  /// Called when the focused field changes its configuration, such as its
+  /// keyboard type, without losing focus.
+  final VoidCallback? onConfigurationChanged;
+
   /// Creates a text input control that routes system keyboard show and hide
   /// requests to a [VirtualKeypad] instead of the platform software keyboard.
-  StandaloneInputControl({this.onShow, this.onHide});
+  StandaloneInputControl({
+    this.onShow,
+    this.onHide,
+    this.onConfigurationChanged,
+  });
 
   TextEditingValue _currentValue = TextEditingValue.empty;
   TextInputConfiguration? _configuration;
@@ -44,7 +52,10 @@ class StandaloneInputControl with TextInputControl {
 
   @override
   void attach(TextInputClient client, TextInputConfiguration configuration) {
-    if (configuration.readOnly) return;
+    if (configuration.readOnly) {
+      detach(client);
+      return;
+    }
     _client = client;
     _currentValue = client.currentTextEditingValue ?? TextEditingValue.empty;
     _configuration = configuration;
@@ -56,6 +67,13 @@ class StandaloneInputControl with TextInputControl {
     _client = null;
     _configuration = null;
     _attached = false;
+  }
+
+  @override
+  void updateConfig(TextInputConfiguration configuration) {
+    if (!_attached) return;
+    _configuration = configuration;
+    onConfigurationChanged?.call();
   }
 
   @override
@@ -120,12 +138,11 @@ class StandaloneInputControl with TextInputControl {
   static KeyboardType _toKeyboardType(TextInputType? type) {
     if (type == TextInputType.text) return KeyboardType.text;
     if (type == TextInputType.multiline) return KeyboardType.multiline;
-    if (type == TextInputType.number) return KeyboardType.number;
-    if (type == const TextInputType.numberWithOptions(signed: true)) {
-      return KeyboardType.numberSigned;
-    }
-    if (type == const TextInputType.numberWithOptions(decimal: true)) {
-      return KeyboardType.numberDecimal;
+    if (type?.index == TextInputType.number.index) {
+      // The signed pad has a decimal point too, so it covers both options.
+      if (type!.signed ?? false) return KeyboardType.numberSigned;
+      if (type.decimal ?? false) return KeyboardType.numberDecimal;
+      return KeyboardType.number;
     }
     if (type == TextInputType.phone) return KeyboardType.phone;
     if (type == TextInputType.datetime) return KeyboardType.datetime;

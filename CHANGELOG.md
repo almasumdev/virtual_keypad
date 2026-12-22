@@ -1,3 +1,20 @@
+## 1.11.3
+
+### Fixed
+
+- **Several standalone keypads in one app broke each other.** After changing
+  page, or with keypads in separate tabs or scopes, a keypad could stay closed
+  or replace the text already in a field. Each field now uses the keypad
+  closest to it.
+- **A keypad added after a field had focus erased its text.** It now continues
+  from what is there.
+- **Signed decimal fields showed letters.** They now show the signed number
+  pad.
+- **Changing `keyboardType` on a focused field did nothing.** The layout now
+  follows it.
+- **The minimum Flutter version was listed as 3.3.** The package needs Flutter
+  3.27 or newer, and `pubspec.yaml` now says so.
+
 ## 1.11.2
 
 ### Fixed

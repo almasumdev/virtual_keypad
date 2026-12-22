@@ -18,6 +18,7 @@ import '../layouts/shuffle.dart';
 import '../models.dart';
 import '../scope.dart';
 import '../standalone_input_control.dart';
+import '../standalone_input_router.dart';
 import '../standalone_scope.dart';
 import '../theme.dart';
 
@@ -439,7 +440,6 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
 
   // Standalone mode state
   StandaloneInputControl? _inputControl;
-  bool _controlInstalled = false;
   bool _standaloneVisible = false;
 
   @override
@@ -487,6 +487,11 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
   void _initStandalone() {
     _inputControl = StandaloneInputControl(
       onShow: _onStandaloneShow,
+      onConfigurationChanged: () {
+        // The field reports this while it is being rebuilt.
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => _onStandaloneFieldChanged());
+      },
       onHide: () {
         _standaloneVisible = false;
         // onHide can be called during build
@@ -496,30 +501,14 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
         });
       },
     );
-    _installControl(true);
+    StandaloneInputRouter.instance.register(_inputControl!, context);
     FocusManager.instance.addListener(_onFocusChanged);
-  }
-
-  /// Install or hand back the application-wide platform text input control.
-  ///
-  /// [TextInput.setInputControl] replaces the control for the whole
-  /// application, not just this widget, and it stays replaced until it is
-  /// handed back. Every install therefore needs a matching restore, or text
-  /// fields elsewhere in the app keep their system keyboard suppressed.
-  void _installControl(bool install) {
-    if (_inputControl == null || _controlInstalled == install) return;
-    _controlInstalled = install;
-    if (install) {
-      TextInput.setInputControl(_inputControl!);
-    } else {
-      TextInput.restorePlatformInputControl();
-    }
   }
 
   void _disposeStandalone() {
     FocusManager.instance.removeListener(_onFocusChanged);
     if (_inputControl != null) {
-      _installControl(false);
+      StandaloneInputRouter.instance.unregister(_inputControl!);
       _inputControl = null;
     }
   }
@@ -646,6 +635,22 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
         _dpadRow = 0;
         _dpadCol = 0;
       }
+    }
+  }
+
+  @override
+  void deactivate() {
+    final control = _inputControl;
+    if (control != null) StandaloneInputRouter.instance.deactivate(control);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    final control = _inputControl;
+    if (control != null) {
+      StandaloneInputRouter.instance.activate(control, context);
     }
   }
 
@@ -1127,7 +1132,8 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
 
   void _insertTextIntoTarget(String text) {
     if (widget.standalone) {
-      _inputControl?.insertText(text);
+      // Without a field of its own, the control holds stale text.
+      if (_inputControl?.isAttached ?? false) _inputControl!.insertText(text);
       return;
     }
 
@@ -1163,7 +1169,8 @@ class _VirtualKeypadState extends State<VirtualKeypad> {
 
   void _deleteBackwardFromTarget() {
     if (widget.standalone) {
-      _inputControl?.deleteBackward();
+      // Without a field of its own, the control holds stale text.
+      if (_inputControl?.isAttached ?? false) _inputControl!.deleteBackward();
       return;
     }
 

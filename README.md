@@ -47,7 +47,8 @@ right-to-left Arabic.
 
 virtual_keypad renders the keyboard as a customizable Flutter widget, so it
 lives inside your widget tree, follows your theme, and works the same on every
-platform. There is no native code and no platform channel involved.
+platform. The keyboard is drawn entirely in Flutter, with no native keyboard
+to set up.
 
 **What you can do with it:**
 
@@ -881,6 +882,7 @@ the language picker.
 - Mixing standalone mode and scope mode in the same form. Pick one architecture per flow.
 - Passing `customLayout` without `type: KeyboardType.custom`, or the reverse.
 - Expecting `VirtualKeypadTextField` to allow the system keyboard. It blocks physical and system keyboard input unless you pass `allowPhysicalKeyboard: true`.
+- Seeing empty boxes instead of the shift, backspace and enter icons. Add `uses-material-design: true` under `flutter:` in your app's `pubspec.yaml`, then rebuild. Those keys use Flutter's Material icon font, which only the app can include.
 
 ## FAQ
 
